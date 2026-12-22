@@ -10,7 +10,7 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 const HTML: &str = "text/html; charset=utf-8";
 const MAX_CHANGED_PAGE: u64 = 10 * 1024 * 1024;
@@ -27,7 +27,8 @@ pub struct Site {
     rules: htaccess::Cache,
     watcher: Option<Arc<Watcher>>,
     single_page_app: bool,
-    php: Option<PathBuf>,
+    /// Found when the first PHP page is opened.
+    php: Mutex<Option<PathBuf>>,
 }
 
 /// Returns why an address can't be used, or None if it is fine.
@@ -59,12 +60,21 @@ impl Site {
             rules: Default::default(),
             watcher,
             single_page_app: options.single_page_app,
-            php: options.php.clone(),
+            php: Mutex::new(options.php.clone()),
         })
     }
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Looks again as long as PHP is missing, so it can be installed meanwhile.
+    fn php(&self) -> Option<PathBuf> {
+        let mut known = self.php.lock().unwrap_or_else(|e| e.into_inner());
+        if known.is_none() {
+            *known = crate::find_php::find();
+        }
+        known.clone()
     }
 
     fn disk(&self, path: &str) -> PathBuf {
@@ -305,7 +315,7 @@ impl Visit<'_> {
         if !matches!(self.request.method.as_str(), "GET" | "HEAD") {
             return exchange.send(405, "text/plain", b"This file can only be read.");
         }
-        let kind = settings.media_type(&ending).unwrap_or(mime::for_path(&real)).to_owned();
+        let kind = settings.media_type(&ending).map_or_else(|| mime::for_path(&real), str::to_owned);
         let Ok(mut file) = File::open(disk) else {
             return self.fail(exchange, path, 403);
         };
@@ -328,17 +338,18 @@ impl Visit<'_> {
         info: &str,
         disk: &Path,
     ) -> io::Result<()> {
-        let Some(program) = &self.site.php else {
-            crate::log_once("PHP was not found. Install PHP or XAMPP, then start RightHost again.");
-            let text = "This page needs PHP, and RightHost didn't find it on this computer. \
-                        Install PHP or XAMPP, then start RightHost again.";
+        let Some(program) = self.site.php() else {
+            crate::log_once("PHP was not found. Open this folder again to install it.");
+            let text = "This page needs PHP, and this computer doesn't have it yet. Close the RightHost \
+                        window and open the folder again, and RightHost will offer to install it. If you \
+                        install PHP or XAMPP yourself, just refresh this page.";
             return exchange.send(500, HTML, pages::message("PHP is not installed", text).as_bytes());
         };
         if let Some(watcher) = &self.site.watcher {
             watcher.uses_php.store(true, Ordering::Relaxed);
         }
         let page = php::Page {
-            program,
+            program: &program,
             root: &self.site.root,
             file: disk,
             script: path,

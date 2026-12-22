@@ -1,6 +1,7 @@
 //! RightHost: right-click any folder for a live localhost URL, or share files
 //! with your phone.
 
+mod find_php;
 mod htaccess;
 mod http;
 mod hub;
@@ -137,7 +138,7 @@ fn read_args(given: impl Iterator<Item = std::ffi::OsString>) -> Result<Args, St
 /// Makes the path full and removes the dot that the menu adds to folders.
 fn full_path(target: &Path) -> Result<PathBuf, String> {
     let full = std::path::absolute(target).map_err(|e| format!("This can't be opened: {e}"))?;
-    let full: PathBuf = full.components().collect();
+    let full = system::plain(full.components().collect());
     full.metadata().map_err(|e| format!("{} can't be opened: {e}", full.display()))?;
     Ok(full)
 }
@@ -152,10 +153,7 @@ fn start(listeners: Vec<TcpListener>, handler: Arc<dyn http::Handler>) {
 }
 
 fn site_options(args: &Args) -> Result<site::Options, String> {
-    let php = match &args.php {
-        Some(path) => Some(full_path(path)?),
-        None => php::find(),
-    };
+    let php = args.php.as_deref().map(full_path).transpose()?;
     Ok(site::Options { single_page_app: args.spa, reload: !args.no_reload, php })
 }
 
@@ -177,6 +175,11 @@ fn start_site(
     Ok((port, root))
 }
 
+fn has_php(target: &Path) -> bool {
+    let is_page = mime::extension(target) == "php";
+    is_page || ["index.php", "public/index.php"].iter().any(|page| target.join(page).is_file())
+}
+
 fn wait_forever() -> ! {
     loop {
         std::thread::park();
@@ -193,6 +196,9 @@ fn open_site(args: &Args, target: &Path) -> Result<(), String> {
     };
     std::fs::read_dir(folder).map_err(|e| format!("{} can't be read: {e}", folder.display()))?;
     let options = site_options(args)?;
+    if options.php.is_none() && has_php(target) && find_php::find().is_none() {
+        find_php::offer();
+    }
     let (port, root) = start_site(folder, args.port, None, "", &options)?;
     let link = format!("http://localhost:{port}/{page}");
     system::set_title(&format!("localhost:{port} - {}", folder.display()));

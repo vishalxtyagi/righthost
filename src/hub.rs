@@ -329,11 +329,11 @@ impl Hub {
             text::encode_component(&name)
         );
         let mut extra = vec![("Content-Disposition", place.as_str()), ("X-Content-Type-Options", "nosniff")];
-        if ["text/html", "image/svg+xml", "text/xml"].contains(&kind) {
+        if kind.contains("html") || kind.ends_with("xml") {
             // A shared page must not act as this server's own page.
             extra.push(("Content-Security-Policy", "sandbox"));
         }
-        send_file(exchange, &mut file, size, kind, request.header("Range"), 200, &extra)
+        send_file(exchange, &mut file, size, &kind, request.header("Range"), 200, &extra)
     }
 }
 
