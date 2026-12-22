@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.89"
 description = "Right-click any folder on Windows for a live localhost URL, or share files with your phone"
+license = "MIT"
 readme = "README.md"
 publish = false
 

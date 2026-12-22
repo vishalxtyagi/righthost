@@ -81,3 +81,7 @@ cargo test
 
 `tests/compare_with_apache.py` sends the same requests to RightHost and to a real
 Apache server on Linux and shows every difference.
+
+## Licence
+
+[MIT](LICENSE)
