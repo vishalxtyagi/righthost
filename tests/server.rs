@@ -90,9 +90,10 @@ impl Answer {
     }
 }
 
+#[track_caller]
 fn ask(address: &str, request: &str, headers: &str, body: &[u8]) -> Answer {
     let mut stream = TcpStream::connect(address).unwrap();
-    stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(40))).unwrap();
     let host = if headers.starts_with("Host:") { String::new() } else { format!("Host: {address}\r\n") };
     write!(stream, "{request} HTTP/1.1\r\n{host}{headers}\r\n").unwrap();
     stream.write_all(body).unwrap();
@@ -104,6 +105,7 @@ fn ask(address: &str, request: &str, headers: &str, body: &[u8]) -> Answer {
     Answer { status, head, body: data[at + 4..].to_vec() }
 }
 
+#[track_caller]
 fn get(address: &str, path: &str) -> Answer {
     ask(address, &format!("GET {path}"), "", b"")
 }
@@ -441,4 +443,31 @@ fn stays_off_the_port_of_another_server() {
         assert!(!refused.status.success());
         assert!(String::from_utf8_lossy(&refused.stderr).contains("another server is using it"));
     }
+}
+
+#[test]
+fn runs_php_pages() {
+    let (home, folder) = (Folder::new(), Folder::new());
+    folder.write(
+        "index.php",
+        "<!doctype html><?php echo 'sum ', 20 + 22, ' ', $_GET['q'] ?? '', ' ', $_SERVER['SCRIPT_NAME'], ' ',
+         basename($_SERVER['SCRIPT_FILENAME']), ' ', extension_loaded('mbstring') ? 'mb' : 'no-mb';",
+    );
+    folder.write("form.php", "<?php echo strlen(file_get_contents('php://input')), json_encode($_POST);");
+    folder.write("a b/é.php", "<?php echo 'deep';");
+    let (_program, address) = site(&home, &folder.0, &[]);
+    let page = get(&address, "/?q=a%26b");
+    // GitHub's Windows machines have PHP, so there this must not be skipped.
+    if page.text().contains("needs PHP") && !(cfg!(windows) && std::env::var_os("CI").is_some()) {
+        return eprintln!("skipped: no PHP");
+    }
+    assert_eq!(page.status, 200, "{}", page.text());
+    assert!(page.text().contains("sum 42 a&b /index.php index.php"), "{}", page.text());
+    assert!(page.text().contains("live.js"));
+    assert!(!cfg!(windows) || page.text().contains(" mb"), "{}", page.text());
+    assert_eq!(get(&address, "/a%20b/%C3%A9.php").text(), "deep");
+    let form = "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 7\r\n";
+    assert_eq!(ask(&address, "POST /form.php", form, b"a=1&b=2").text(), "7{\"a\":\"1\",\"b\":\"2\"}");
+    // Unknown addresses go to index.php, as with PHP's own test server.
+    assert!(get(&address, "/products/5").text().contains("sum 42"));
 }

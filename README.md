@@ -21,8 +21,9 @@ Right-click a folder, the empty space inside one, a drive, or an HTML or PHP fil
 
 - **Live reload.** Save a file and the page refreshes. A CSS change shows without
   a reload, so forms and scroll position stay as they were.
-- **PHP.** Pages run through the PHP that you already have. RightHost finds
-  XAMPP, Laragon, WampServer and any PHP on your PATH.
+- **PHP.** Pages run through the PHP that you already have. RightHost finds it in
+  your PATH or through Windows, wherever XAMPP, Laragon or WampServer is. If there is
+  none, it offers to install PHP for you.
 - **`.htaccess`.** Rewrites, redirects, error pages, access rules and headers work,
   so WordPress, Laravel, Symfony and CodeIgniter addresses open as they do online.
 - **Built apps.** Routes such as `/settings` open in the built files of a React,

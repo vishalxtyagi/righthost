@@ -2,48 +2,8 @@
 
 use crate::http::{Exchange, Request};
 use std::io::{self, BufRead, BufReader, Read, Seek, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
-
-const NAME: &str = if cfg!(windows) { "php-cgi.exe" } else { "php-cgi" };
-
-/// Looks for php-cgi on the PATH and where the common packages put it.
-pub fn find() -> Option<PathBuf> {
-    // Only full paths count, so a php-cgi inside the served folder never runs.
-    let on_path = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect::<Vec<_>>());
-    let mut folders: Vec<PathBuf> = on_path.unwrap_or_default();
-    if cfg!(windows) {
-        for place in [r"C:\xampp\php", r"C:\php", r"C:\tools\php"] {
-            folders.push(place.into());
-        }
-        for parent in [r"C:\laragon\bin\php", r"C:\wamp64\bin\php", r"C:\wamp\bin\php", r"C:\tools"] {
-            folders.extend(newest_first(Path::new(parent), "php"));
-        }
-        if let Some(data) = std::env::var_os("LOCALAPPDATA") {
-            let packages = Path::new(&data).join(r"Microsoft\WinGet\Packages");
-            folders.extend(newest_first(&packages, "PHP.PHP"));
-        }
-    }
-    let found = folders.into_iter().filter(|f| f.is_absolute()).map(|f| f.join(NAME));
-    found.into_iter().find(|f| f.is_file())
-}
-
-fn newest_first(parent: &Path, prefix: &str) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(parent) else {
-        return Vec::new();
-    };
-    let mut found: Vec<PathBuf> = entries
-        .flatten()
-        .filter(|e| e.file_name().to_string_lossy().starts_with(prefix))
-        .map(|e| e.path())
-        .collect();
-    let version = |path: &PathBuf| -> Vec<u32> {
-        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        name.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).collect()
-    };
-    found.sort_by_key(|p| std::cmp::Reverse(version(p)));
-    found
-}
 
 pub struct Page<'a> {
     pub program: &'a Path,
@@ -93,6 +53,7 @@ pub fn run(
     body.rewind()?;
 
     let mut command = Command::new(page.program);
+    command.args(crate::find_php::settings(page.program));
     // A request header named Proxy must not become a setting for PHP's own
     // connections, and no other request's details may leak into this one.
     for (name, _) in std::env::vars_os() {

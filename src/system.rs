@@ -82,6 +82,18 @@ pub fn open(address: &str) -> bool {
     std::process::Command::new(program).arg(address).stdout(quiet()).stderr(quiet()).spawn().is_ok()
 }
 
+/// Turns the long form of a Windows path, `\\?\C:\folder`, into the usual one.
+/// PHP and many other programs can't use the long form.
+pub fn plain(path: PathBuf) -> PathBuf {
+    match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(rest) => match rest.strip_prefix(r"UNC\") {
+            Some(share) => format!(r"\\{share}").into(),
+            None => rest.into(),
+        },
+        None => path,
+    }
+}
+
 pub fn home_folder() -> Option<PathBuf> {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
 }
@@ -139,4 +151,21 @@ pub fn network_address() -> Result<std::net::IpAddr, String> {
         return Err(offline.into());
     }
     Ok(address)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shortens_long_windows_paths() {
+        for (given, expected) in [
+            (r"\\?\C:\a b\c", r"C:\a b\c"),
+            (r"\\?\UNC\server\share\x", r"\\server\share\x"),
+            (r"\\server\share", r"\\server\share"),
+            (r"C:\", r"C:\"),
+        ] {
+            assert_eq!(plain(given.into()), PathBuf::from(expected));
+        }
+    }
 }
