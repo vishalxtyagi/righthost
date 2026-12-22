@@ -1,0 +1,26 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "assets/**", "tests/**", "Cargo.*", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: righthost
+          path: target/release/righthost.exe

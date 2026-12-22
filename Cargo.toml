@@ -1,0 +1,23 @@
+[package]
+name = "righthost"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Right-click any folder on Windows for a live localhost URL, or share files with your phone"
+readme = "README.md"
+publish = false
+
+[dependencies]
+fancy-regex = "0.14"
+getrandom = "0.3"
+httparse = "1.9"
+qrcodegen = "1.8"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
