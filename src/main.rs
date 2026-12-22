@@ -24,6 +24,11 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+/// The release workflow sets the version. Other builds say what they are.
+pub const VERSION: &str = match option_env!("RIGHTHOST_VERSION") {
+    Some(version) => version,
+    None => "development build",
+};
 const SITE_PORT: u16 = 8000;
 const HUB_PORT: u16 = 8765;
 const HELP: &str = "\
@@ -307,7 +312,7 @@ fn change_menu(_action: &str) -> Result<(), String> {
 fn run() -> Result<(), String> {
     let args = read_args(std::env::args_os().skip(1))?;
     match (args.action, &args.target) {
-        (Some("version"), _) => println!("righthost {}", env!("CARGO_PKG_VERSION")),
+        (Some("version"), _) => println!("righthost {VERSION}"),
         (Some("help"), _) => print!("{HELP}"),
         (Some(action), _) => return change_menu(action),
         (None, Some(target)) => {

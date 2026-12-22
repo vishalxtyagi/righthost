@@ -8,7 +8,9 @@ background service and nothing to install on the phone.
 
 ## Install
 
-1. Download `righthost.exe` and double-click it.
+1. Download `righthost.exe` from the
+   [latest release](https://github.com/vishalxtyagi/righthost/releases/latest) and
+   double-click it. It isn't signed yet, so Windows may ask you to confirm.
 2. Right-click a folder. On Windows 11, choose **Show more options** first, or
    hold Shift as you right-click.
 
@@ -83,6 +85,8 @@ cargo test
 
 `tests/compare_with_apache.py` sends the same requests to RightHost and to a real
 Apache server on Linux and shows every difference.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how changes and releases are made.
 
 ## Licence
 

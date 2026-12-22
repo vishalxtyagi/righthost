@@ -1,6 +1,7 @@
 [package]
 name = "righthost"
-version = "0.1.0"
+# Releases take their version from the newest tag, so this one never changes.
+version = "0.0.0"
 edition = "2021"
 rust-version = "1.89"
 description = "Right-click any folder on Windows for a live localhost URL, or share files with your phone"

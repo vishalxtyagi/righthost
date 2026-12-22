@@ -106,9 +106,12 @@ pub enum Outcome {
     Status(u16),
 }
 
+/// A file's time and size, to notice changes, and what it said.
+type Known = (SystemTime, u64, Arc<Config>);
+
 #[derive(Default)]
 pub struct Cache {
-    files: Mutex<HashMap<PathBuf, (SystemTime, u64, Arc<Config>)>>,
+    files: Mutex<HashMap<PathBuf, Known>>,
 }
 
 impl Cache {

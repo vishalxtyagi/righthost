@@ -93,7 +93,7 @@ pub fn install() -> Result<(), String> {
     let (app, _) = user.create_subkey(APPS).map_err(&problem)?;
     for (name, value) in [
         ("DisplayName", "RightHost"),
-        ("DisplayVersion", env!("CARGO_PKG_VERSION")),
+        ("DisplayVersion", crate::VERSION),
         ("DisplayIcon", &icon),
         ("InstallLocation", &folder.to_string_lossy()),
         ("UninstallString", &format!("\"{program}\" --uninstall")),

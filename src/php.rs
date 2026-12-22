@@ -65,7 +65,7 @@ pub fn run(
     let host = request.header("Host").unwrap_or("localhost");
     let settings = [
         ("GATEWAY_INTERFACE", "CGI/1.1".to_owned()),
-        ("SERVER_SOFTWARE", concat!("RightHost/", env!("CARGO_PKG_VERSION")).to_owned()),
+        ("SERVER_SOFTWARE", "RightHost".to_owned()),
         ("SERVER_PROTOCOL", "HTTP/1.1".to_owned()),
         ("SERVER_NAME", host.split(':').next().unwrap_or("localhost").to_owned()),
         ("SERVER_PORT", page.port.to_string()),
