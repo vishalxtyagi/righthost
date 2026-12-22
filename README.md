@@ -27,7 +27,8 @@ Right-click a folder, the empty space inside one, a drive, or an HTML or PHP fil
   so WordPress, Laravel, Symfony and CodeIgniter addresses open as they do online.
 - **Built apps.** Routes such as `/settings` open in the built files of a React,
   Vue or Vite app.
-- **Several sites at once.** Each folder gets its own port, from 8000 up.
+- **Several sites at once.** Each folder gets its own port, from 8000 up. A port that
+  Apache, nginx or another server uses is passed over.
 
 ## Share with phone
 

@@ -3,7 +3,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths: ["src/**", "assets/**", "tests/**", "Cargo.*", ".github/workflows/build.yml"]
+    paths: [".cargo/**", "src/**", "assets/**", "tests/**", "Cargo.*", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:

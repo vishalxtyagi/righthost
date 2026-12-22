@@ -1,7 +1,7 @@
 //! A small HTTP/1.1 server: one thread and one request per connection.
 
 use std::io::{self, Read, Write};
-use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -351,6 +351,18 @@ fn deny(exchange: &mut Exchange, message: &str) -> io::Result<()> {
     exchange.send(403, "text/html; charset=utf-8", page.as_bytes())
 }
 
+/// Tells whether another server already answers on this port of this computer.
+///
+/// Trying to listen isn't enough. Windows can let two programs listen on one
+/// port when one of them, as Apache does, listens on every address. Browsers
+/// also try IPv6 first for "localhost", where a different program may answer.
+fn is_answered(port: u16) -> bool {
+    const PATIENCE: Duration = Duration::from_millis(150);
+    [IpAddr::V4(Ipv4Addr::LOCALHOST), IpAddr::V6(Ipv6Addr::LOCALHOST)]
+        .iter()
+        .any(|ip| TcpStream::connect_timeout(&(*ip, port).into(), PATIENCE).is_ok())
+}
+
 /// Listens on the wanted port, or on the first free one from `first`.
 pub fn listen(port: Option<u16>, first: u16, network: Option<IpAddr>) -> io::Result<(Vec<TcpListener>, u16)> {
     let loopback = IpAddr::V4(Ipv4Addr::LOCALHOST);
@@ -364,16 +376,13 @@ pub fn listen(port: Option<u16>, first: u16, network: Option<IpAddr>) -> io::Res
         Ok((all, port))
     };
     if let Some(port) = port {
+        if is_answered(port) {
+            return Err(io::Error::new(io::ErrorKind::AddrInUse, "another server is using it"));
+        }
         return open(port);
     }
     for candidate in first..first + 100 {
-        // Browsers try IPv6 first for "localhost", so another program there
-        // would answer in place of this one.
-        let v6_taken = matches!(
-            TcpListener::bind(("::1", candidate)),
-            Err(e) if e.kind() == io::ErrorKind::AddrInUse
-        );
-        if !v6_taken {
+        if !is_answered(candidate) {
             if let Ok(found) = open(candidate) {
                 return Ok(found);
             }

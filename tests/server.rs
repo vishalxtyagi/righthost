@@ -1,7 +1,7 @@
 //! Starts the real program and talks to it as a browser or a phone would.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpStream, UdpSocket};
+use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -418,4 +418,27 @@ fn shares_a_website() {
     assert_eq!(ask(&address, "GET /logo.png", &cookie, b"").text(), "png");
     assert_eq!(ask(&address, "GET /.env", &cookie, b"").status, 404);
     assert_eq!(get(&address, "/index.html").status, 403);
+}
+
+#[test]
+fn stays_off_the_port_of_another_server() {
+    // Apache and nginx listen on every address, not only on this computer's.
+    for every_address in ["0.0.0.0", "::"] {
+        let (home, folder) = (Folder::new(), Folder::new());
+        folder.write("index.html", "<!doctype html>ours");
+        let other = (8000..8100).find_map(|port| TcpListener::bind((every_address, port)).ok());
+        let Some(other) = other else { continue };
+        let taken = other.local_addr().unwrap().port();
+        let (_program, address) = site(&home, &folder.0, &[]);
+        assert_ne!(address, format!("127.0.0.1:{taken}"), "shared a port with {every_address}");
+        assert!(get(&address, "/").text().contains("ours"));
+
+        // Asked for that very port, it says why it can't use it.
+        let refused = Command::new(env!("CARGO_BIN_EXE_righthost"))
+            .args(["--no-browser", "--port", &taken.to_string(), folder.0.to_str().unwrap()])
+            .output()
+            .unwrap();
+        assert!(!refused.status.success());
+        assert!(String::from_utf8_lossy(&refused.stderr).contains("another server is using it"));
+    }
 }

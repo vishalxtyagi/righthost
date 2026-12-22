@@ -1,0 +1,3 @@
+# Builds everything into the one file, so nobody needs the Visual C++ runtime.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
